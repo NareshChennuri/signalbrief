@@ -29,8 +29,12 @@ export interface TickerSnapshot {
   smartScore: number | null;
   /** Net insider buying (+) / selling (-) over the last 90 days, in USD. */
   insiderNetValue90d: number | null;
+  /** TipRanks insider sentiment, 0-1. Used when the USD figure is unknown. */
+  insiderScore?: number | null;
   /** Net change in hedge-fund share count last quarter, percent. */
   hedgeFundNetChangePct: number | null;
+  /** TipRanks hedge-fund sentiment, 0-1. Used when the share change is unknown. */
+  hedgeFundScore?: number | null;
   /** Share of financial bloggers that are bullish, 0-100. */
   bloggerBullishPct: number | null;
   technical: TechnicalReading | null;

@@ -8,7 +8,7 @@
     "start": "next start",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "probe": "tsx scripts/probe.ts"
+    "probe": "tsx --env-file-if-exists=.env.local scripts/probe.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

@@ -8,7 +8,12 @@ import {
 import { summarize } from "./signals";
 import { FileSnapshotStore, MemorySnapshotStore, type SnapshotStore } from "./store";
 import { TipRanksClient } from "./tipranks/client";
-import { findTickerEntry, normalizeAssetData } from "./tipranks/normalize";
+import {
+  findTickerEntry,
+  normalizeAssetData,
+  technicalFor,
+  warningsFor,
+} from "./tipranks/normalize";
 import type { Change, SignalSummary, TickerSnapshot } from "./types";
 
 export type DataSource = "fixtures" | "live";
@@ -71,18 +76,24 @@ export async function getChangeFeed(): Promise<Change[]> {
 }
 
 /**
- * Live refresh: ONE batched get_assets_data call for the whole watchlist
- * (to be confirmed against the docs), then persist snapshots.
+ * Live refresh: three batched calls for the whole watchlist, then persist. If
+ * any call fails nothing is saved, because a half-filled snapshot would show up
+ * as false changes in the next diff.
  */
 export async function refreshLive(tickers: string[] = SAMPLE_TICKERS) {
   const key = process.env.TIPRANKS_API_KEY ?? "";
   const client = new TipRanksClient(key, Number(process.env.CALL_BUDGET ?? 10));
   try {
-    const raw = await client.callTool("get_assets_data", {
-      tickers: tickers.join(","),
-    });
+    const args = { tickers: tickers.join(",") };
+    const assets = await client.callTool("get_assets_data", args);
+    const technicals = await client.callTool("get_technical_analysis", args);
+    const warnings = await client.callTool("get_assets_warnings", args);
     const asOf = new Date().toISOString().slice(0, 10);
-    const snapshots = tickers.map((t) => normalizeAssetData(t, findTickerEntry(raw, t), asOf));
+    const snapshots = tickers.map((t) => ({
+      ...normalizeAssetData(t, findTickerEntry(assets, t), asOf),
+      technical: technicalFor(technicals, t),
+      warnings: warningsFor(warnings, t),
+    }));
     await new FileSnapshotStore(
       path.join(process.cwd(), "data", "snapshots"),
     ).save(snapshots);

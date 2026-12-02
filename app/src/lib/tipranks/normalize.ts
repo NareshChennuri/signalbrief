@@ -3,30 +3,16 @@ import type { Consensus, TechnicalReading, TickerSnapshot } from "../types";
 /**
  * Raw TipRanks payload -> TickerSnapshot.
  *
- * STATUS: the exact response shapes of the TipRanks tools are NOT yet
- * confirmed. This adapter parses defensively and returns null for anything it
- * cannot find. The first real task with a live key is `npm run probe`, which
- * saves raw responses to data/raw/, after which these mappers are tightened
- * against real payloads and covered by contract tests.
+ * Mapped from real probed responses of get_assets_data, get_technical_analysis
+ * and get_assets_warnings. Bloggers are left out of live mode on purpose: that
+ * tool takes one ticker per call (adrs/001). Missing data becomes null, never
+ * a guess.
  */
 
 type Json = Record<string, unknown>;
 
 const isObj = (v: unknown): v is Json =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-
-/** Find the first value for any of the candidate keys, searching nested objects. */
-export function pick(obj: unknown, keys: string[], depth = 4): unknown {
-  if (!isObj(obj) || depth < 0) return undefined;
-  for (const k of keys) if (k in obj && obj[k] != null) return obj[k];
-  for (const v of Object.values(obj)) {
-    const hit = Array.isArray(v)
-      ? v.map((x) => pick(x, keys, depth - 1)).find((x) => x !== undefined)
-      : pick(v, keys, depth - 1);
-    if (hit !== undefined) return hit;
-  }
-  return undefined;
-}
 
 const num = (v: unknown): number | null => {
   const n = typeof v === "string" ? Number(v.replace(/[$,%\s]/g, "")) : v;
@@ -41,10 +27,20 @@ const CONSENSUS: Consensus[] = [
   "Strong Sell",
 ];
 
+/** The API sends "StrongBuy", and plain "Buy"/"Sell" for the moderate ratings. */
+const CONSENSUS_ALIAS: Record<string, Consensus> = {
+  buy: "Moderate Buy",
+  sell: "Moderate Sell",
+};
+
 export function toConsensus(v: unknown): Consensus | null {
   if (typeof v !== "string") return null;
-  const hit = CONSENSUS.find((c) => c.toLowerCase() === v.trim().toLowerCase());
-  return hit ?? null;
+  const key = v.replace(/\s+/g, "").toLowerCase();
+  return (
+    CONSENSUS.find((c) => c.replace(" ", "").toLowerCase() === key) ??
+    CONSENSUS_ALIAS[key] ??
+    null
+  );
 }
 
 export function toTechnical(v: unknown): TechnicalReading | null {
@@ -83,31 +79,69 @@ export function findTickerEntry(raw: unknown, ticker: string, depth = 4): unknow
   return undefined;
 }
 
-/** Map a get_assets_data payload entry for one ticker. Other sources merge in later. */
+const round2 = (n: number | null) => (n === null ? null : Number(n.toFixed(2)));
+
+/** Overall reading for one ticker from a batched get_technical_analysis payload. */
+export function technicalFor(raw: unknown, ticker: string): TechnicalReading | null {
+  const entry = findTickerEntry(raw, ticker);
+  const scores = isObj(entry) ? entry.scores : undefined;
+  const summary = isObj(scores) ? scores.summaryScore : undefined;
+  return isObj(summary) ? toTechnical(summary.scoreScale) : null;
+}
+
+function warningText(w: Json): string {
+  const date = typeof w.date === "string" ? w.date.slice(0, 10) : "unknown date";
+  const f = isObj(w.fieldsDict) ? w.fieldsDict : {};
+  if (typeof f.rating === "string" && typeof f.expertName === "string") {
+    const rating = f.rating.charAt(0).toUpperCase() + f.rating.slice(1);
+    const firm = typeof f.expertFirm === "string" ? ` (${f.expertFirm})` : "";
+    return `${rating} rating from ${f.expertName}${firm}, ${date}`;
+  }
+  // Only expert-rating warnings have been probed; show others without guessing.
+  return `TipRanks warning type ${String(w.warningTypeID ?? "unknown")}, ${date}`;
+}
+
+/**
+ * Warnings for one ticker from a batched get_assets_warnings payload. Throws on
+ * an unreadable payload, so a bad response is never shown as "no warnings".
+ */
+export function warningsFor(raw: unknown, ticker: string): string[] {
+  if (!isObj(raw)) throw new Error("get_assets_warnings returned an unexpected payload");
+  const list = Array.isArray(raw.assetWarnings) ? raw.assetWarnings : [];
+  return list
+    .filter(isObj)
+    .filter((w) => String(w.ticker).toUpperCase() === ticker.toUpperCase())
+    .map(warningText);
+}
+
+/** Map a get_assets_data payload entry; technicals and warnings are merged in by the service. */
 export function normalizeAssetData(
   ticker: string,
   raw: unknown,
   asOf: string,
 ): TickerSnapshot {
+  const r: Json = isObj(raw) ? raw : {};
+  const upside = num(r.priceTargetUpside);
   return {
     ticker,
-    name: String(pick(raw, ["name", "companyName"]) ?? ticker),
+    name: typeof r.companyName === "string" ? r.companyName : ticker,
     asOf,
-    price: num(pick(raw, ["price", "lastPrice"])),
+    price: num(r.price),
     analyst: {
-      consensus: toConsensus(pick(raw, ["consensus", "analystConsensus"])),
-      avgPriceTarget: num(pick(raw, ["avgPriceTarget", "averagePriceTarget", "priceTarget"])),
-      upsidePct: num(pick(raw, ["upside", "upsidePct", "upsidePercent"])),
+      consensus: toConsensus(r.analystConsensus),
+      avgPriceTarget: num(r.priceTarget),
+      // The API sends a fraction (0.05 = +5%); snapshots store percent.
+      upsidePct: upside === null ? null : round2(upside * 100),
     },
-    smartScore: num(pick(raw, ["smartScore", "smart_score"])),
+    smartScore: num(r.smartScore),
     insiderNetValue90d: null,
+    insiderScore: round2(num(r.insiderScore)),
     hedgeFundNetChangePct: null,
+    hedgeFundScore: round2(num(r.hedgeFundsScore)),
     bloggerBullishPct: null,
     technical: null,
-    nextEarnings: ((): string | null => {
-      const v = pick(raw, ["nextEarnings", "nextEarningsDate"]);
-      return typeof v === "string" ? v.slice(0, 10) : null;
-    })(),
+    nextEarnings:
+      typeof r.nextEarningsDate === "string" ? r.nextEarningsDate.slice(0, 10) : null,
     warnings: [],
   };
 }

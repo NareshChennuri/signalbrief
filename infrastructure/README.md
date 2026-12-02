@@ -10,7 +10,7 @@ Blocked on the Postgres store (ADR-003), because serverless hosts do not keep lo
 - Environment: `DATA_SOURCE=live`, `TIPRANKS_API_KEY`, `CALL_BUDGET`, `CRON_SECRET`.
 
 ## Quota planning
-Free plan = 50 calls/month. If one batched refresh costs N calls, the free plan supports about 50 / N refreshes a month. Measure N with `npm run probe` before scheduling anything.
+Free plan = 50 calls/month. One refresh costs 3 batched calls, so the free plan supports 16 refreshes a month: enough for about three a week, not for a nightly run.
 
-## CI (to add)
-GitHub Actions: `npm ci --legacy-peer-deps`, `npm run typecheck`, `npm test`, `npm run build` on every pull request.
+## CI
+`.github/workflows/ci.yml` runs `npm ci --legacy-peer-deps`, `npm run typecheck`, `npm test` and `npm run build` on every push. It uses sample data and no secrets.

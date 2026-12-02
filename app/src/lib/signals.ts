@@ -21,6 +21,8 @@ export const THRESHOLDS = {
   insiderSaturationUsd: 5_000_000,
   /** Hedge fund net change (%) that saturates the score at +/-1. */
   hedgeFundSaturationPct: 10,
+  /** Neutral point of TipRanks 0-1 sentiment scores. Assumed: the API docs give only the range. */
+  sentimentMidpoint: 0.5,
 } as const;
 
 const CONSENSUS_SCORE: Record<Consensus, number> = {
@@ -56,6 +58,10 @@ function reading(
   const s = Number(clamp(score).toFixed(2));
   return { key, label, score: s, direction: directionOf(s), detail };
 }
+
+/** TipRanks 0-1 sentiment -> -1..+1. */
+const fromSentiment = (v: number) =>
+  (v - THRESHOLDS.sentimentMidpoint) / THRESHOLDS.sentimentMidpoint;
 
 /** Convert one snapshot into per-signal readings. Missing data => no reading. */
 export function readSignals(s: TickerSnapshot): SignalReading[] {
@@ -97,6 +103,15 @@ export function readSignals(s: TickerSnapshot): SignalReading[] {
         `net ${usd(s.insiderNetValue90d)}`,
       ),
     );
+  } else if (s.insiderScore != null) {
+    out.push(
+      reading(
+        "insiders",
+        "Insiders",
+        fromSentiment(s.insiderScore),
+        `TipRanks score ${s.insiderScore}`,
+      ),
+    );
   }
 
   if (s.hedgeFundNetChangePct !== null) {
@@ -106,6 +121,15 @@ export function readSignals(s: TickerSnapshot): SignalReading[] {
         "Hedge funds",
         s.hedgeFundNetChangePct / THRESHOLDS.hedgeFundSaturationPct,
         `${s.hedgeFundNetChangePct >= 0 ? "+" : ""}${s.hedgeFundNetChangePct.toFixed(1)}% shares QoQ`,
+      ),
+    );
+  } else if (s.hedgeFundScore != null) {
+    out.push(
+      reading(
+        "hedgeFunds",
+        "Hedge funds",
+        fromSentiment(s.hedgeFundScore),
+        `TipRanks score ${s.hedgeFundScore}`,
       ),
     );
   }

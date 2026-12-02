@@ -1,6 +1,6 @@
 # ADR-002: Normalized snapshot model behind an adapter
 
-**Status:** Accepted. Live mapping partially implemented.
+**Status:** Accepted. Live mapping implemented, except bloggers.
 
 ## Context
 The TipRanks MCP server exposes 71 tools whose response shapes may change. Coupling scoring, diffing and UI to raw payloads would make every upstream change a cross-cutting edit.
@@ -12,7 +12,7 @@ The TipRanks MCP server exposes 71 tools whose response shapes may change. Coupl
 - Batched payloads are split with `findTickerEntry`, which returns nothing rather than another ticker's data.
 
 ## Known gap
-The real response shapes have not yet been verified. The first task with a live key is `npm run probe`, which saves raw responses, after which the mappers are tightened and covered by contract tests built from those saved payloads.
+`get_assets_data`, `get_technical_analysis` and `get_assets_warnings` are mapped from probed responses and covered by contract tests (real shapes, invented values). Only expert-rating warnings have been seen so far; other types are shown with their type number. Bloggers are left out of live mode (ADR-001).
 
 ## Consequences
 - (+) Signals, diff and UI are testable with plain fixtures.

@@ -3,7 +3,18 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildBrief } from "./lib/brief";
 import { diffSnapshots } from "./lib/diff";
+import {
+  ASSETS_DATA_RESPONSE,
+  TECHNICAL_RESPONSE,
+  WARNINGS_RESPONSE,
+} from "./lib/fixtures/assets-data";
 import { sampleSnapshots } from "./lib/fixtures/sample";
+import {
+  findTickerEntry,
+  normalizeAssetData,
+  technicalFor,
+  warningsFor,
+} from "./lib/tipranks/normalize";
 
 /**
  * Grounding eval: every number in a generated brief must exist in the source
@@ -16,13 +27,19 @@ const cases = JSON.parse(
 
 const today = sampleSnapshots("today");
 const yday = sampleSnapshots("yesterday");
+/** A live-mode snapshot, so briefs built from 0-1 sentiment scores are checked too. */
+const live = {
+  ...normalizeAssetData("AAA", findTickerEntry(ASSETS_DATA_RESPONSE, "AAA"), "2026-12-02"),
+  technical: technicalFor(TECHNICAL_RESPONSE, "AAA"),
+  warnings: warningsFor(WARNINGS_RESPONSE, "AAA"),
+};
 
 function numbersIn(text: string): string[] {
   return text.match(/-?\d+(?:\.\d+)?/g) ?? [];
 }
 
 describe("brief grounding", () => {
-  for (const snap of today) {
+  for (const snap of [...today, live]) {
     it(`${snap.ticker}: every number in the brief comes from the data`, () => {
       const prev = yday.find((y) => y.ticker === snap.ticker) ?? null;
       const brief = buildBrief(snap, diffSnapshots(prev, snap)).join("\n");
