@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildBrief } from "./brief";
 import { diffSnapshots } from "./diff";
 import { directionOf, findConflicts, readSignals, summarize } from "./signals";
 import { sampleSnapshots } from "./fixtures/sample";
@@ -142,5 +143,28 @@ describe("sample fixtures", () => {
     const changes = today.flatMap((s, i) => diffSnapshots(yday[i], s));
     expect(conflicts.length).toBeGreaterThan(0);
     expect(changes.length).toBeGreaterThan(0);
+  });
+});
+
+describe("brief headline", () => {
+  const strongBuy = { consensus: "Strong Buy", avgPriceTarget: null, upsidePct: null } as const;
+
+  it("says signals are split when bulls and bears cancel out", () => {
+    const s = base({ analyst: strongBuy, insiderNetValue90d: -5_000_000 });
+    expect(buildBrief(s)[0]).toBe(
+      "Signals are split: 1 bullish, 1 bearish, 0 neutral (net score 0).",
+    );
+  });
+
+  it("does not call all-neutral signals split", () => {
+    expect(buildBrief(base({ technical: "Neutral" }))[0]).toBe(
+      "No clear direction: 0 bullish, 0 bearish, 1 neutral (net score 0).",
+    );
+  });
+
+  it("keeps the agreement percentage when there is a direction", () => {
+    expect(buildBrief(base({ analyst: strongBuy }))[0]).toBe(
+      "100% of 1 signals point bullish (net score 1).",
+    );
   });
 });

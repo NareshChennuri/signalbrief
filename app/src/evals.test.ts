@@ -61,7 +61,8 @@ describe("brief grounding", () => {
       // Derived values documented in docs/signal-methodology.md
       const derived = [
         ...brief.matchAll(/(\d+)% of (\d+) signals point \w+ \(net score (-?[\d.]+)\)/g),
-      ].flatMap((m) => [m[1], m[2], m[3]]);
+        ...brief.matchAll(/(\d+) bullish, (\d+) bearish, (\d+) neutral \(net score (-?[\d.]+)\)/g),
+      ].flatMap((m) => m.slice(1));
       derived.forEach((n) => allowed.add(n));
       // Signal detail strings in conflicts are derived from snapshot numbers.
       for (const m of brief.matchAll(/net [+-]\$([\d.]+)([MK]?)/g)) allowed.add(m[1]);

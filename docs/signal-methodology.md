@@ -19,7 +19,7 @@ A missing input produces **no reading**; it is never treated as neutral.
 Score of at least +0.2 is bullish, at most -0.2 is bearish, otherwise neutral.
 
 ## Agreement
-`net score` is the mean of known readings. `dominant` is its direction. **Agreement %** is the share of known signals whose direction matches the dominant one. Coverage (how many signals had data) is always shown beside it.
+`net score` is the mean of known readings. `dominant` is its direction. **Agreement %** is the share of known signals whose direction matches the dominant one. Coverage (how many signals had data) is always shown beside it. When the overall direction is neutral, the brief shows bullish, bearish and neutral counts instead of a percentage.
 
 ## Conflicts
 A conflict exists when at least one signal is strongly bullish (score at least +0.5) and at least one is strongly bearish (at most -0.5). One conflict is reported per strongly bearish signal, listing the bullish signals that disagree with it.
