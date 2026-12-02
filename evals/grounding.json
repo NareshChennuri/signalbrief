@@ -1,0 +1,9 @@
+{
+  "description": "Key facts the deterministic brief must surface for the sample watchlist. Any LLM-written brief must pass the same cases plus the no-ungrounded-numbers check in app/src/evals.test.ts.",
+  "mustContain": {
+    "NVDA": ["Conflict:", "analysts (Strong Buy", "insiders (net -$18.4M) lean bearish"],
+    "META": ["Risk: Elevated capital expenditure guidance"],
+    "TSLA": ["Risk: High valuation versus earnings", "Analyst consensus moved from Moderate Sell to Hold"],
+    "AMZN": ["Earnings in 3 days"]
+  }
+}
