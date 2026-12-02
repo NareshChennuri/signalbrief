@@ -10,6 +10,8 @@ Investors rarely lack data. They lack a fast way to see **whether the signals ag
 2. **Where do they conflict?** For example: analysts and bloggers bullish while insiders are selling.
 3. **What changed since yesterday?** Consensus moves, Smart Score shifts, new risk warnings, earnings within a week.
 
+**[Live demo](https://app-mu-five-87.vercel.app/)** (sample data)
+
 > The public demo runs on **sample data** (illustrative numbers for well-known tickers). It does not redistribute TipRanks data. SignalBrief summarizes signals and does not give financial advice.
 
 ## Status
