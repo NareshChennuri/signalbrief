@@ -15,4 +15,3 @@ Worked example: the **conflict detector**.
 
 **Takeaway.** AI produced the first draft quickly; the value added was in choosing the design, setting the thresholds, and verifying behavior with tests and an eval.
 
-*Add your own screenshots of the prompts and reviews used for other features here.*

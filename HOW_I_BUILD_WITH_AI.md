@@ -1,27 +1,43 @@
 # How I build with AI
 
-This describes the process used for SignalBrief. Edit it so it matches how **you** actually work; a hiring manager will probe it in an interview.
+How SignalBrief was built: what AI did, what I decided, and how the result was checked. AI wrote most of the code, tests and documentation, including the first draft of this page. Commits made with Claude Code carry a `Co-Authored-By` line.
 
-## Requirement analysis
-I start from a user and a decision, not a feature list. Here: one investor deciding what to look at each morning. Requirements are written down first (`context/business_requirements.md`, `functional_requirements.md`) with explicit non-goals (no trading, no recommendations).
+## Requirements
+The project starts from a user and a decision, not a feature list: one investor deciding what to look at each morning. Requirements and explicit non-goals (no trading, no recommendations) are written down in `context/`.
 
 ## Context engineering
-Standing context lives in `context/` and is given to the AI at the start of every session: requirements, coding standards, architecture principles, and a domain glossary so terms like "agreement" and "conflict" mean one thing everywhere. Prompts are versioned in `prompts/`.
+`context/` holds the standing context for AI sessions: requirements, coding standards, architecture principles, and a glossary so terms like "agreement" and "conflict" mean one thing everywhere. Prompts are versioned in `prompts/`. Role definitions in `agents/` give each role duties and hard limits.
 
-## Agent design
-Responsibilities are separated into role definitions in `agents/` (architect, backend, frontend, security, reviewer), each with duties and hard limits ("never call the API from a page render"). Separate roles review each other's output.
+## Decisions
+AI proposes options with a recommendation, and I decide. Significant choices are recorded as ADRs, including the downsides.
 
-## Architecture reviews
-Significant choices are recorded as ADRs with alternatives and consequences (`adrs/`). AI proposes options; I choose, and the ADR records why, including the downsides.
+Example: blogger sentiment needs one API call per ticker, which is 10 extra calls per refresh on a 50-call monthly plan. The AI recommended leaving it out of live mode, I agreed, and ADR-001 records why.
 
-## Verification process
-Nothing is accepted on the AI's say-so. Behavior is pinned by unit tests; generated text is gated by a grounding eval (no number may appear that is not in the data). Reviews and evals have caught real defects (see `docs/ai-workflow.md`).
+## Verification
+- **Unit and contract tests** pin behavior. The contract tests use real TipRanks response shapes with invented values.
+- **A grounding eval** rejects any brief containing a number that is not in the data or a documented derived value.
+- **CI** runs the typecheck, tests and build on every push.
 
-## Cost optimization
-The biggest cost here is API quota, not tokens: batch and cache every call, hard call budgets, fixtures for development. LLM text is generated once per snapshot, never per page view.
+## Worked example: connecting live data
+The first version of the TipRanks adapter was written before anyone had seen a real response.
 
-## Security reviews
-API keys server-side only; refresh endpoint behind a secret; tool output treated as untrusted data, parsed into typed fields; no personal financial data in the repo. See `docs/ai-governance.md`.
+1. I ran `npm run probe` with my own key to save one real response.
+2. Comparing it with the adapter showed two silent failures. The API sends `"StrongBuy"`, not `"Strong Buy"`, so analyst ratings were dropped. The price upside was under a different field name, and it was a fraction rather than a percentage.
+3. The AI replaced the guessed field names with the confirmed ones and added contract tests.
+4. A second probe covered technicals and warnings. All of this cost 3 of the 50 monthly calls.
+5. Running the new code on the saved responses produced the line "0% of 5 signals point neutral". It was correct under the rules but misleading. I approved a rewrite that shows the counts instead.
+6. The grounding eval then failed on the new wording. The cause was a broken pattern in the eval itself, so the pattern was fixed and the check was not loosened.
+
+**Lesson:** defensive parsing that returns `null` hides mapping mistakes. Check an adapter against a real response early.
+
+## Open assumptions
+TipRanks documents its insider and hedge fund scores only as "0-1". Treating 0.5 as neutral was the AI's proposal and has not been validated. It is listed as a limitation in `docs/signal-methodology.md`.
+
+## Cost
+The scarce resource is API quota, not tokens. Calls are batched, stored as snapshots and capped by a hard budget. Development and the public demo use sample data and make no calls.
+
+## Security
+API keys stay server-side and out of git. The refresh endpoint requires a secret. Tool output is parsed into typed fields and treated as untrusted data. See `docs/ai-governance.md`.
 
 ## What I would not delegate
-Choosing what to build, the scoring thresholds, security decisions, and deciding what is safe to publish.
+The final say on what to build, which data is safe to publish, and how API quota is spent.
